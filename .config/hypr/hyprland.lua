@@ -238,7 +238,13 @@ hl.bind(mod .. " + SHIFT + C",   hl.dsp.exec_cmd("hyprctl reload"))
 hl.bind(mod .. " + SHIFT + E",   hl.dsp.exit())
 
 -- tabs (sway: layout tabbed) -> groups
-hl.bind(mod .. " + W",            hl.dsp.group.toggle())
+-- group only (no-op if already grouped, so it never ungroups by accident)
+hl.bind(mod .. " + W", function()
+    local w = hl.get_active_window()
+    if w and not w.group then
+        hl.dispatch(hl.dsp.group.toggle())
+    end
+end)
 hl.bind(mod .. " + Prior",        hl.dsp.group.prev())
 hl.bind(mod .. " + Next",         hl.dsp.group.next())
 hl.bind(mod .. " + SHIFT + Prior", hl.dsp.group.move_window({ forward = false }))
