@@ -45,8 +45,7 @@ hl.monitor({
 
 local terminal    = "wezterm"
 local fileManager = "nemo"
-local menu        = "rofi -show drun"
-local runner      = "rofi -show run"
+local menu        = "qs ipc call launcher toggle || rofi -show drun"
 
 
 -------------------------------
@@ -69,7 +68,6 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("fcitx5 -d --replace")
     hl.exec_cmd("dunst")
     hl.exec_cmd("iwgtk -i")
-    hl.exec_cmd("waybar")
     hl.exec_cmd("qs")
     hl.exec_cmd("dropbox start")
     hl.exec_cmd("hypridle")
@@ -228,8 +226,6 @@ local mod = "SUPER"
 hl.bind(mod .. " + Return",      hl.dsp.exec_cmd(terminal))
 hl.bind(mod .. " + slash",       hl.dsp.exec_cmd(fileManager))
 hl.bind(mod .. " + Escape",      hl.dsp.exec_cmd(menu))
-hl.bind(mod .. " + D",           hl.dsp.exec_cmd(runner))
-hl.bind(mod .. " + X",           hl.dsp.exec_cmd(runner))
 hl.bind(mod .. " + SHIFT + Q",   hl.dsp.window.close())
 hl.bind(mod .. " + F",           hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
 hl.bind(mod .. " + SHIFT + space", hl.dsp.window.float({ action = "toggle" }))
