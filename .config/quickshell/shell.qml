@@ -192,6 +192,51 @@ ShellRoot {
         }
     }
 
+    // quickshell 0.3.0 は Bluetooth 出力への audio.volume の書き込みが反映されない
+    // (表示だけ変わる) ので、書き込みは wpctl で行う。読み取りは audio のまま
+    property var volumePending: null   // { id, value }
+    function setVolume(node, value) {
+        volumePending = { id: node.id, value: Math.max(0, Math.min(1, value)) }
+        if (!volumeProc.running) volumeProc.flush()
+        if (node === Pipewire.defaultAudioSink) sampleTimer.restart()
+    }
+    function changeVolume(node, step) {
+        // 連続操作では、まだ反映待ちの値を基準にする
+        setVolume(node, (volumePending?.id === node.id ? volumePending.value : node.audio.volume) + step)
+    }
+    function toggleMute(node) {
+        Quickshell.execDetached(["wpctl", "set-mute", String(node.id), "toggle"])
+    }
+    // スピーカーの音量を変えたら、操作が落ち着いたところで確認音を鳴らす
+    Timer {
+        id: sampleTimer
+        interval: 250
+        onTriggered: {
+            if (Pipewire.defaultAudioSink?.audio?.muted) return
+            sampleProc.running = false   // 前の音が残っていれば止める
+            sampleProc.running = true
+        }
+    }
+    Process {
+        id: sampleProc
+        // 高さや大きさは引数で変えられる (chime.py --help)
+        command: [Quickshell.env("HOME") + "/etc/bin/chime.py"]
+    }
+    Process {
+        id: volumeProc
+        property var current: null
+        function flush() {
+            current = root.volumePending
+            command = ["wpctl", "set-volume", String(current.id), current.value.toFixed(3)]
+            running = true
+        }
+        // ドラッグ中は最後の値だけを続けて送る
+        onExited: {
+            if (root.volumePending !== current) Qt.callLater(flush)
+            else root.volumePending = null
+        }
+    }
+
     // 音量 / マイク: クリックでミュート、ホイールで増減、ホバーでスライダーとデバイス一覧
     component AudioIcon: HoverIcon {
         id: audioIcon
@@ -207,8 +252,8 @@ ShellRoot {
         visible: audio !== null
         text: `${icon} ${root.percent(pct)}`
         color: muted ? root.dim : root.fg
-        onClicked: audio.muted = !audio.muted
-        onWheel: delta => audio.volume = Math.max(0, Math.min(1, audio.volume + (delta > 0 ? 0.05 : -0.05)))
+        onClicked: root.toggleMute(node)
+        onWheel: delta => root.changeVolume(node, delta > 0 ? 0.05 : -0.05)
 
         Row {
             spacing: 12
@@ -220,7 +265,7 @@ ShellRoot {
             Slider {
                 value: audioIcon.audio?.volume ?? 0
                 fill: audioIcon.muted ? root.dim : root.accent
-                onMoved: value => audioIcon.audio.volume = value
+                onMoved: value => root.setVolume(audioIcon.node, value)
             }
             Label { text: root.percent(audioIcon.pct) }
         }
@@ -339,6 +384,8 @@ ShellRoot {
 
     // 音量を読むには bind が必要
     PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
+
+    Launcher { theme: root }
 
     // モニタごとにバーを 1 本出す
     Variants {
