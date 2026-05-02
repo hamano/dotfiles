@@ -62,6 +62,8 @@ ShellRoot {
         volumeMuted: "\u{f0581}",
         mic: "\u{f036c}",
         micMuted: "\u{f036d}",
+        bell: "\u{f009a}",
+        bellOff: "\u{f009b}",
     })
 
     // 桁数で幅が変わらないよう 3 桁に右寄せする
@@ -98,6 +100,7 @@ ShellRoot {
     // ホバーで下にパネルを開くアイコン。子要素がパネルの中身になる
     component HoverIcon: Label {
         id: hoverIcon
+        readonly property alias opened: panel.visible
         default property alias content: panelColumn.data
         // 子要素はパネル側に入るので、アイコン自体の操作はシグナルで受ける
         signal clicked()
@@ -124,12 +127,13 @@ ShellRoot {
             anchor.gravity: Edges.Bottom
             implicitWidth: panelColumn.implicitWidth + 24
             implicitHeight: panelColumn.implicitHeight + 20
-            color: root.bg
+            color: "transparent"
 
             Rectangle {
                 anchors.fill: parent
+                radius: 12
                 color: root.bg
-                border { width: 1; color: root.dim }
+                border { width: 2; color: "#d65d0e" }   // Hyprland の active_border と同じ
                 HoverHandler { id: panelHover }
 
                 Column {
@@ -207,7 +211,7 @@ ShellRoot {
     function toggleMute(node) {
         Quickshell.execDetached(["wpctl", "set-mute", String(node.id), "toggle"])
     }
-    // スピーカーの音量を変えたら、操作が落ち着いたところで確認音を鳴らす
+    // スピーカーの音量や出力先を変えたら、操作が落ち着いたところで確認音を鳴らす
     Timer {
         id: sampleTimer
         interval: 250
@@ -313,6 +317,8 @@ ShellRoot {
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
+    UsageHistory { id: usageHistory }
+
     // CPU / メモリ使用率 (5 秒ごと)
     property int cpuUsage: 0
     property int memUsage: 0
@@ -328,6 +334,7 @@ ShellRoot {
             const prev = root.cpuPrev
             if (prev && now.total > prev.total) {
                 root.cpuUsage = Math.round(100 * (1 - (now.idle - prev.idle) / (now.total - prev.total)))
+                usageHistory.add(root.cpuUsage, root.memUsage, root.temperature >= 0 ? root.temperature : null)
             }
             root.cpuPrev = now
         }
@@ -386,6 +393,7 @@ ShellRoot {
     PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
 
     Launcher { theme: root }
+    Notifications { id: notifications }
 
     // モニタごとにバーを 1 本出す
     Variants {
@@ -563,12 +571,31 @@ ShellRoot {
                     gateway: root.net.wifiGateway ?? ""
                 }
 
-                Label { text: `${root.icons.cpu} ${root.percent(root.cpuUsage)}` }
-                Label { text: `${root.icons.memory} ${root.percent(root.memUsage)}` }
-                Label {
-                    visible: root.temperature >= 0
-                    text: `${root.icons.temperature} ${root.temperature}°C`
-                    color: root.temperature >= 80 ? root.red : root.fg
+                // CPU・メモリ・温度。ホバーで過去 1 時間のグラフを表示
+                HoverIcon {
+                    id: usageIcon
+                    textFormat: Text.StyledText   // 温度だけ色を変えるため
+                    text: {
+                        const items = [`${root.icons.cpu} ${root.percent(root.cpuUsage)}`,
+                            `${root.icons.memory} ${root.percent(root.memUsage)}`]
+                        if (root.temperature >= 0) {
+                            const t = `${root.icons.temperature} ${root.temperature}°C`
+                            items.push(root.temperature >= 80 ? `<font color="${root.red}">${t}</font>` : t)
+                        }
+                        // StyledText は連続する空白を詰めるので、詰められない空白にする
+                        return items.join("  ").replace(/ (?!color)/g, "&nbsp;")
+                    }
+                    UsageGraph {
+                        theme: root; history: usageHistory; active: usageIcon.opened
+                        unit: "%"
+                        series: [{ name: "CPU", column: 1, color: "#fe8019" }, { name: "メモリ", column: 2, color: "#83a598" }]
+                    }
+                    UsageGraph {
+                        visible: root.temperature >= 0
+                        theme: root; history: usageHistory; active: usageIcon.opened
+                        unit: "°C"; min: 20; warn: 80
+                        series: [{ name: "温度", column: 3, color: "#fabd2f" }]
+                    }
                 }
 
                 // 音量とマイク
@@ -578,13 +605,98 @@ ShellRoot {
                     icon: muted ? root.icons.volumeMuted
                         : pct < 34 ? root.icons.volumeLow
                         : pct < 67 ? root.icons.volumeMedium : root.icons.volumeHigh
-                    onSelected: device => Pipewire.preferredDefaultAudioSink = device
+                    onSelected: device => {
+                        Pipewire.preferredDefaultAudioSink = device
+                        sampleTimer.restart()   // 切り替え先で確認音を鳴らす
+                    }
                 }
                 AudioIcon {
                     node: Pipewire.defaultAudioSource
                     devices: Pipewire.nodes.values.filter(n => !n.isSink && !n.isStream && n.audio)
                     icon: muted ? root.icons.micMuted : root.icons.mic
                     onSelected: device => Pipewire.preferredDefaultAudioSource = device
+                }
+
+                // 通知: ホバーで履歴と一時停止のスイッチ (停止中は履歴にだけ残す)
+                HoverIcon {
+                    id: bellIcon
+                    text: notifications.paused ? root.icons.bellOff : root.icons.bell
+                    color: notifications.paused ? root.dim : root.fg
+
+                    Item {
+                        width: 420; height: 26
+                        Row {
+                            spacing: 10
+                            Label { text: "通知" }
+                            Switch {
+                                anchors.verticalCenter: parent.verticalCenter
+                                checked: !notifications.paused
+                                onToggled: notifications.togglePause()
+                            }
+                        }
+                        Label {
+                            anchors.right: parent.right
+                            visible: notifications.history.length > 0
+                            text: "履歴を消す"
+                            color: clearHover.hovered ? root.fg : root.dim
+                            HoverHandler { id: clearHover }
+                            MouseArea { anchors.fill: parent; onClicked: notifications.clearHistory() }
+                        }
+                    }
+                    Label {
+                        visible: notifications.history.length === 0
+                        text: "履歴なし"
+                        color: root.dim
+                    }
+                    ListView {
+                        visible: count > 0
+                        width: 420; height: Math.min(contentHeight, 480)
+                        clip: true
+                        spacing: 8
+                        model: notifications.history
+                        delegate: Row {
+                            id: past
+                            required property var modelData
+                            spacing: 8
+                            Rectangle {
+                                width: 4; height: pastText.height; radius: 2
+                                color: notifications.style(past.modelData.urgency).color
+                            }
+                            Column {
+                                id: pastText
+                                width: 408
+                                Label {
+                                    width: parent.width
+                                    font.pointSize: 10
+                                    color: root.dim
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                    text: {
+                                        const time = new Date(past.modelData.time)
+                                        const today = time.toDateString() === clock.date.toDateString()
+                                        return `${Qt.formatDateTime(time, today ? "HH:mm" : "MM-dd HH:mm")}  ${past.modelData.app}`
+                                    }
+                                }
+                                Label {
+                                    width: parent.width
+                                    font.pointSize: 12
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                    text: past.modelData.summary + (past.modelData.count > 1 ? ` (${past.modelData.count})` : "")
+                                }
+                                Label {
+                                    visible: text !== ""
+                                    width: parent.width
+                                    font.pointSize: 11
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 3
+                                    elide: Text.ElideRight
+                                    textFormat: Text.StyledText
+                                    text: notifications.bodyText(past.modelData.body)
+                                }
+                            }
+                        }
+                    }
                 }
 
                 // バッテリー: 稲妻 = 充電中、プラグ = AC 接続中 (充電はしていない)

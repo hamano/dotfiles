@@ -155,6 +155,7 @@ PanelWindow {
     Rectangle {
         anchors.centerIn: parent
         width: 900; height: 560
+        radius: 12
         color: launcher.theme.bg
         border { width: 2; color: "#d65d0e" }
         MouseArea { anchors.fill: parent }   // 枠内のクリックでは閉じない
@@ -169,6 +170,7 @@ PanelWindow {
                 Rectangle {
                     required property string modelData
                     width: tabLabel.implicitWidth + 24; height: 34
+                    radius: 8
                     color: launcher.mode === modelData ? "#458588" : "#3c3836"
                     Label { id: tabLabel; anchors.centerIn: parent; font.pointSize: 14; text: parent.modelData }
                     MouseArea { anchors.fill: parent; onClicked: launcher.mode = parent.modelData }
@@ -186,6 +188,7 @@ PanelWindow {
             id: inputBox
             anchors { top: tabs.bottom; left: parent.left; right: parent.right; margins: 12 }
             height: 44
+            radius: 8
             color: "#3c3836"
             TextInput {
                 id: input
@@ -227,6 +230,7 @@ PanelWindow {
                 required property var modelData
                 required property int index
                 width: list.width; height: 42
+                radius: 8
                 color: ListView.isCurrentItem ? "#504945" : "transparent"
 
                 Image {
