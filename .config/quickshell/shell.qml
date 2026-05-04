@@ -394,6 +394,7 @@ ShellRoot {
 
     Launcher { theme: root }
     Notifications { id: notifications }
+    Pomodoro { id: pomodoro }
 
     // モニタごとにバーを 1 本出す
     Variants {
@@ -616,6 +617,8 @@ ShellRoot {
                     icon: muted ? root.icons.micMuted : root.icons.mic
                     onSelected: device => Pipewire.preferredDefaultAudioSource = device
                 }
+
+                PomodoroIcon { timer: pomodoro; screen: bar.modelData }
 
                 // 通知: ホバーで履歴と一時停止のスイッチ (停止中は履歴にだけ残す)
                 HoverIcon {

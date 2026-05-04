@@ -103,8 +103,10 @@ Column {
                 width: plot.width; height: 1
                 color: graph.theme.red
             }
+            // 非表示の間に作った Shape は、開いた直後の更新を取りこぼして次のサンプルまで
+            // 線が出ないので、開くたびに作り直す
             Repeater {
-                model: graph.series
+                model: graph.active ? graph.series : []
                 Shape {
                     id: line
                     required property var modelData
