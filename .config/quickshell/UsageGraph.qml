@@ -44,7 +44,7 @@ Column {
     component Small: Text {
         color: graph.theme.dim
         font.family: "EAW CONSOLE"
-        font.pointSize: 10
+        font.pointSize: 12
     }
 
     Row {
@@ -63,7 +63,7 @@ Column {
         spacing: 6
         // 目盛り: 上端・中央・下端
         Item {
-            width: 40; height: plot.height
+            width: 48; height: plot.height
             Repeater {
                 model: [graph.max, (graph.max + graph.min) / 2, graph.min]
                 Small {
@@ -77,7 +77,7 @@ Column {
         }
         Item {
             id: plot
-            width: 420; height: 110
+            width: 600; height: 200
             Repeater {
                 model: 3
                 Rectangle {
@@ -124,7 +124,7 @@ Column {
     }
 
     Item {
-        x: 46; width: plot.width; height: agoLabel.height
+        x: 54; width: plot.width; height: agoLabel.height
         Small { id: agoLabel; text: "60分前" }
         Small { anchors.horizontalCenter: parent.horizontalCenter; text: "30分前" }
         Small { anchors.right: parent.right; text: "現在" }

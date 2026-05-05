@@ -572,28 +572,25 @@ ShellRoot {
                     gateway: root.net.wifiGateway ?? ""
                 }
 
-                // CPU・メモリ・温度。ホバーで過去 1 時間のグラフを表示
+                // CPU・メモリ。ホバーで過去 1 時間のグラフを表示
                 HoverIcon {
                     id: usageIcon
-                    textFormat: Text.StyledText   // 温度だけ色を変えるため
-                    text: {
-                        const items = [`${root.icons.cpu} ${root.percent(root.cpuUsage)}`,
-                            `${root.icons.memory} ${root.percent(root.memUsage)}`]
-                        if (root.temperature >= 0) {
-                            const t = `${root.icons.temperature} ${root.temperature}°C`
-                            items.push(root.temperature >= 80 ? `<font color="${root.red}">${t}</font>` : t)
-                        }
-                        // StyledText は連続する空白を詰めるので、詰められない空白にする
-                        return items.join("  ").replace(/ (?!color)/g, "&nbsp;")
-                    }
+                    text: `${root.icons.cpu} ${root.percent(root.cpuUsage)}  ${root.icons.memory} ${root.percent(root.memUsage)}`
                     UsageGraph {
                         theme: root; history: usageHistory; active: usageIcon.opened
                         unit: "%"
                         series: [{ name: "CPU", column: 1, color: "#fe8019" }, { name: "メモリ", column: 2, color: "#83a598" }]
                     }
+                }
+
+                // 温度。ホバーで過去 1 時間のグラフを表示
+                HoverIcon {
+                    id: temperatureIcon
+                    visible: root.temperature >= 0
+                    text: `${root.icons.temperature} ${root.temperature}°C`
+                    color: root.temperature >= 80 ? root.red : root.fg
                     UsageGraph {
-                        visible: root.temperature >= 0
-                        theme: root; history: usageHistory; active: usageIcon.opened
+                        theme: root; history: usageHistory; active: temperatureIcon.opened
                         unit: "°C"; min: 20; warn: 80
                         series: [{ name: "温度", column: 3, color: "#fabd2f" }]
                     }
