@@ -247,6 +247,7 @@ Scope {
     component Content: Text {
         width: parent.width
         color: "#ebdbb2"
+        linkColor: "#83a598"   // 既定の青は暗い背景で読みづらい
         font { family: "Monospace"; pointSize: 14 }
         wrapMode: Text.Wrap
         elide: Text.ElideRight

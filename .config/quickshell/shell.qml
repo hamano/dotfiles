@@ -71,6 +71,7 @@ ShellRoot {
 
     component Label: Text {
         color: root.fg
+        linkColor: "#83a598"   // 既定の青は暗い背景で読みづらい
         font.family: "EAW CONSOLE"
         font.pointSize: 14
         verticalAlignment: Text.AlignVCenter
@@ -300,19 +301,33 @@ ShellRoot {
         property string ssid
         property string ip
         property string gateway
+        required property var history   // NetHistory
 
         visible: device !== ""
         text: icon
         color: ip ? root.fg : root.dim
 
-        Label { text: netIcon.device; color: root.dim }
-        Label {
-            visible: netIcon.ssid !== ""
-            text: "SSID  " + netIcon.ssid
-            textFormat: Text.PlainText
+        // 接続情報 2 行 (左右に振り分け) の下に、過去 1 時間の通信速度のグラフ
+        Item {
+            width: netGraph.width; height: nameLabel.height
+            Label { id: nameLabel; text: netIcon.ssid || netIcon.device; textFormat: Text.PlainText }
+            Label {
+                anchors.right: parent.right
+                visible: netIcon.ssid !== ""
+                text: netIcon.device; color: root.dim
+            }
         }
-        Label { text: "IP    " + (netIcon.ip || "なし") }
-        Label { visible: netIcon.gateway !== ""; text: "GW    " + netIcon.gateway }
+        Item {
+            width: netGraph.width; height: ipLabel.height
+            Label { id: ipLabel; text: "IP " + (netIcon.ip || "なし") }
+            Label {
+                anchors.right: parent.right
+                visible: netIcon.gateway !== ""
+                text: "GW " + netIcon.gateway
+            }
+        }
+        Rectangle { width: netGraph.width; height: 1; color: root.dim; opacity: 0.35 }
+        NetGraph { id: netGraph; theme: root; history: netIcon.history; active: netIcon.opened }
     }
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
@@ -381,6 +396,9 @@ ShellRoot {
         running: true; repeat: true; interval: 5000; triggeredOnStart: true
         onTriggered: netProc.running = true
     }
+    // 通信速度の履歴 (有線 / 無線)
+    NetHistory { id: ethHistory; name: "ethHistory"; device: root.net.eth ?? "" }
+    NetHistory { id: wifiHistory; name: "wifiHistory"; device: root.net.wifi ?? "" }
 
     // 1〜5 は常に表示し、それ以外は存在するときだけ表示する
     readonly property var workspaceIds: {
@@ -560,12 +578,14 @@ ShellRoot {
                 // 有線 / 無線: アイコンのみ。ホバーで IP などを表示
                 NetIcon {
                     icon: root.icons.ethernet
+                    history: ethHistory
                     device: root.net.eth ?? ""
                     ip: root.net.ethIp ?? ""
                     gateway: root.net.ethGateway ?? ""
                 }
                 NetIcon {
                     icon: root.icons.wifi
+                    history: wifiHistory
                     device: root.net.wifi ?? ""
                     ssid: root.net.wifiSsid ?? ""
                     ip: root.net.wifiIp ?? ""
